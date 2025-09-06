@@ -1,0 +1,102 @@
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+//
+// ---------------- USERS ----------------
+//
+model User {
+  id           String      @id @default(cuid())
+  email        String      @unique
+  passwordHash String
+  username     String
+  createdAt    DateTime    @default(now())
+
+  listings     Listing[]
+  orders       Order[]
+  sentMessages     Message[] @relation("SentMessages")
+  receivedMessages Message[] @relation("ReceivedMessages")
+  posts        Post[]
+}
+
+//
+// ---------------- LISTINGS ----------------
+// Items users post: can be "sell", "lend", "swap", or "free"
+//
+model Listing {
+  id          String      @id @default(cuid())
+  ownerId     String
+  owner       User        @relation(fields: [ownerId], references: [id])
+  title       String
+  description String
+  category    String
+  type        ListingType   // sell, lend, swap, free
+  price       Int?          // null if lend/swap/free
+  imageUrl    String?
+  available   Boolean     @default(true)
+  createdAt   DateTime    @default(now())
+
+  orders      Order[]
+}
+
+enum ListingType {
+  SELL
+  LEND
+  SWAP
+  FREE
+}
+
+//
+// ---------------- ORDERS ----------------
+// When user buys, borrows, or swaps
+//
+model Order {
+  id        String      @id @default(cuid())
+  userId    String
+  user      User        @relation(fields: [userId], references: [id])
+  listingId String
+  listing   Listing     @relation(fields: [listingId], references: [id])
+  status    OrderStatus @default(PENDING)
+  createdAt DateTime    @default(now())
+}
+
+enum OrderStatus {
+  PENDING
+  ACCEPTED
+  REJECTED
+  COMPLETED
+}
+
+//
+// ---------------- MESSAGES ----------------
+// For swap/lend negotiation between users
+//
+model Message {
+  id         String   @id @default(cuid())
+  senderId   String
+  receiverId String
+  content    String
+  createdAt  DateTime @default(now())
+
+  sender   User @relation("SentMessages", fields: [senderId], references: [id])
+  receiver User @relation("ReceivedMessages", fields: [receiverId], references: [id])
+}
+
+//
+// ---------------- COMMUNITY POSTS ----------------
+// For eco-education, sustainability tips, events
+//
+model Post {
+  id        String   @id @default(cuid())
+  title     String
+  content   String
+  createdAt DateTime @default(now())
+
+  authorId  String
+  author    User     @relation(fields: [authorId], references: [id])
+}
